@@ -14,7 +14,7 @@
 // =========================================================
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyBytSBtizqNCQxkkhSE19oCVXbjYZ8Skyo",
+  apiKey: "FIREBASE_API_KEY",
   authDomain: "library-5a0d3.firebaseapp.com",
   projectId: "library-5a0d3",
   storageBucket: "library-5a0d3.firebasestorage.app",
