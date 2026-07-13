@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="style.css">
+<title>Personal Library</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+</head>
+<body>
+
+<div id="app">
+
+    <!-- LOGIN / SIGNUP SCREEN -->
+    <div class="login-wrapper" v-if="!user">
+      <div class="login-panel">
+        <h1>{{ authMode === 'login' ? 'Sign In' : 'Create Account' }}</h1>
+        <p class="subtitle">
+          {{ authMode === 'login' ? 'Access your saved book list.' : 'Set up an account to save your book list.' }}
+        </p>
+        <form @submit.prevent="handleAuthSubmit">
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" v-model="authForm.email" autocomplete="email" required />
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" v-model="authForm.password" autocomplete="current-password" required minlength="6" />
+          </div>
+          <div class="error" v-if="authError">{{ authError }}</div>
+          <button type="submit" :disabled="authLoading">
+            {{ authLoading ? 'Please wait...' : (authMode === 'login' ? 'Log In' : 'Sign Up') }}
+          </button>
+        </form>
+        <div class="switch-mode">
+          <span v-if="authMode === 'login'">
+            No account yet? <a @click="authMode = 'signup'; authError = ''">Create one</a>
+          </span>
+          <span v-else>
+            Already have an account? <a @click="authMode = 'login'; authError = ''">Sign in</a>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div v-else>
+      <div class="top-bar">
+        <div>
+          <h1>Personal Library</h1>
+          <p class="subtitle">Signed in as {{ user.email }}</p>
+        </div>
+        <button class="logout-btn" @click="handleLogout">Log Out</button>
+      </div>
+      <div>
+        <p>To create the csv, make sure your spreadsheet matches the style below. Then download it as a .csv. 
+          <table class="min-w-full border-collapse border border-gray-300">
+            <thead>
+              <tr>
+                <th
+                  class="bg-gray-100 border border-gray-300 px-4 py-2 text-left font-semibold">
+                  author</th>
+                <th
+                  class="bg-gray-100 border border-gray-300 px-4 py-2 text-left font-semibold">
+                  title</th>
+                <th
+                  class="bg-gray-100 border border-gray-300 px-4 py-2 text-left font-semibold">
+                  digital</th>
+                <th
+                  class="bg-gray-100 border border-gray-300 px-4 py-2 text-left font-semibold">
+                  real copy</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="border border-gray-300 px-4 py-2">kara</td>
+                <td class="border border-gray-300 px-4 py-2">book 1</td>
+                <td class="border border-gray-300 px-4 py-2">no</td>
+                <td class="border border-gray-300 px-4 py-2">yes</td>
+              </tr>
+              <tr>
+                <td class="border border-gray-300 px-4 py-2">maddie</td>
+                <td class="border border-gray-300 px-4 py-2">book 2</td>
+                <td class="border border-gray-300 px-4 py-2">yes</td>
+                <td class="border border-gray-300 px-4 py-2">no</td>
+              </tr>
+              <tr>
+                <td class="border border-gray-300 px-4 py-2">james</td>
+                <td class="border border-gray-300 px-4 py-2">book 3</td>
+                <td class="border border-gray-300 px-4 py-2">no</td>
+                <td class="border border-gray-300 px-4 py-2">no</td>
+              </tr>
+              <tr>
+                <td class="border border-gray-300 px-4 py-2">brian</td>
+                <td class="border border-gray-300 px-4 py-2">book 4</td>
+                <td class="border border-gray-300 px-4 py-2">yes</td>
+                <td class="border border-gray-300 px-4 py-2">yes</td>
+              </tr>
+            </tbody>
+          </table>
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="upload-row">
+          <input type="file" accept=".csv" @change="handleFileUpload" ref="fileInput" />
+          <button class="danger" v-if="rows.length" @click="clearAllRows" :disabled="saving">Clear All</button>
+        </div>
+        <div class="error" v-if="errorMessage">{{ errorMessage }}</div>
+
+        <!-- ADD ROW FORM -->
+        <div class="add-row-form">
+          <div class="field">
+            <label for="new-author">Author</label>
+            <input id="new-author" type="text" v-model="newRow.author" />
+          </div>
+          <div class="field">
+            <label for="new-title">Title</label>
+            <input id="new-title" type="text" v-model="newRow.title" />
+          </div>
+          <div class="checkbox-field">
+            <input id="new-digital" type="checkbox" v-model="newRow.digital" />
+            <label for="new-digital">Digital</label>
+          </div>
+          <div class="checkbox-field">
+            <input id="new-realcopy" type="checkbox" v-model="newRow.realCopy" />
+            <label for="new-realcopy">Real Copy</label>
+          </div>
+          <button @click="addRow" :disabled="saving || !newRow.author || !newRow.title">Add Row</button>
+        </div>
+      </div>
+
+      <div class="loading-text" v-if="loadingRows">Loading your saved book list...</div>
+
+      <template v-else>
+        <div v-if="rows.length">
+          <div class="row-count">{{ rows.length }} row(s)</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Author</th>
+                <th>Title</th>
+                <th>Digital</th>
+                <th>Real Copy</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.id">
+                <td>{{ row.author }}</td>
+                <td>{{ row.title }}</td>
+                <td :class="row.digital ? 'yes' : 'no'">{{ row.digital ? 'Yes' : 'No' }}</td>
+                <td :class="row.realCopy ? 'yes' : 'no'">{{ row.realCopy ? 'Yes' : 'No' }}</td>
+                <td><button class="danger" @click="deleteRow(row.id)">Remove</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="empty-state" v-else>
+          No books yet. Upload a CSV above or add a row manually.
+        </div>
+      </template>
+    </div>
+  </template>
+
+</div>
+
+<!-- Firebase (modular SDK via CDN) -->
+<script type="module" src="./app.js"></script>
+
+</body>
+</html>
